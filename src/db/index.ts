@@ -8,9 +8,9 @@ let poolInstance: Pool | null = null;
 
 function getPool(): Pool {
   if (!poolInstance) {
-    const connectionString = process.env.DATABASE_URL;
+    const connectionString = process.env.DX_DATABASE_URL || process.env.DATABASE_URL;
     if (!connectionString) {
-      throw new Error('DATABASE_URL is not configured. Configure DATABASE_URL in your environment.');
+      throw new Error('DATABASE_URL (or DX_DATABASE_URL) is not configured in the environment.');
     }
     const isLocal =
       connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
@@ -21,7 +21,8 @@ function getPool(): Pool {
       max: Number(process.env.PG_POOL_MAX ?? 10),
       idleTimeoutMillis: 20000,
       connectionTimeoutMillis: 10000,
-      statement_timeout: 15000,
+      // Use client-side query_timeout instead of startup statement_timeout so Neon PgBouncer accepts connections
+      query_timeout: 15000,
       ssl: requiresSsl ? { rejectUnauthorized: true } : undefined,
     });
   }
@@ -39,6 +40,7 @@ async function runInClientTx<T>(
 ): Promise<T> {
   try {
     await client.query('BEGIN');
+    await client.query("SELECT set_config('statement_timeout', '15000', true)");
     await client.query("SELECT set_config('app.current_tenant_id', $1, true)", [settings.tenantId ?? '']);
     await client.query("SELECT set_config('app.current_user_id', $1, true)", [settings.userId ?? '']);
     await client.query("SELECT set_config('app.is_platform_admin', $1, true)", [

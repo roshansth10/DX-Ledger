@@ -6,6 +6,9 @@ import { Client } from 'pg';
 
 // Load .env.local explicitly so CLI scripts match Next.js env behavior
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
+if (process.argv.includes('--neon')) {
+  dotenv.config({ path: path.resolve(process.cwd(), '.env.neon.local'), override: false });
+}
 
 async function runMigrations() {
   const isTest = process.argv.includes('--test');
@@ -16,7 +19,12 @@ async function runMigrations() {
     throw new Error(`${varName} is not set. Run scripts/setup-postgres.ps1 first.`);
   }
 
-  const client = new Client({ connectionString: url });
+  const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
+  const requiresSsl = !isLocal || url.includes('sslmode=require');
+  const client = new Client({
+    connectionString: url,
+    ssl: requiresSsl ? { rejectUnauthorized: true } : undefined,
+  });
   await client.connect();
 
   try {

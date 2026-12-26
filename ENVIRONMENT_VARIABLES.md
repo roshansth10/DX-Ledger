@@ -5,6 +5,7 @@ Copy `.env.example` to `.env.local` for local development. **Never commit `.env.
 | Variable | Required | Runtime | Sensitivity | Description |
 | --- | --- | --- | --- | --- |
 | `DATABASE_URL` | Yes | Server runtime | Secret | Pooled PostgreSQL URL for restricted `dx_app_user` (`NOBYPASSRLS`). Use `?sslmode=require` in cloud environments. |
+| `DX_DATABASE_URL` | Cloud override | Server runtime | Secret | Optional runtime override that takes precedence over Marketplace-injected `DATABASE_URL`. Guarantees restricted `dx_app_user` pooled connections and strict Production/Preview database isolation on Vercel. |
 | `MIGRATION_DATABASE_URL` | Migrations only | Local / CI | Secret | Direct PostgreSQL URL for `dx_migrator` schema owner. **Never** place in Vercel runtime if avoidable. |
 | `TEST_DATABASE_URL` | Tests only | Local / CI | Secret | Test DB URL for `dx_app_user` (`dx_ledger_test`). |
 | `TEST_MIGRATION_DATABASE_URL` | Tests only | Local / CI | Secret | Test DB URL for `dx_migrator` (`dx_ledger_test`). |
