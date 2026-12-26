@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-navy: var(--dx-navy);
+  --color-brand: var(--dx-brand);
+  --color-brand-hover: var(--dx-brand-hover);
+  --color-brand-soft: var(--dx-brand-soft);
+  --color-bg: var(--dx-bg);
+  --color-surface: var(--dx-surface);
+  --color-surface-muted: var(--dx-surface-muted);
+  --color-border: var(--dx-border);
+  --color-text-secondary: var(--dx-text-secondary);
+  --color-text-muted: var(--dx-text-muted);
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --dx-navy: #172b40;
+  --dx-brand: #16734d;
+  --dx-brand-hover: #125e3f;
+  --dx-brand-soft: #eaf5ef;
+  --dx-bg: #f6f7f8;
+  --dx-surface: #ffffff;
+  --dx-surface-muted: #f1f3f5;
+  --dx-border: #dfe4e8;
+  --dx-text-secondary: #64748b;
+  --dx-text-muted: #94a3b8;
+  --dx-danger: #b42318;
+  --dx-danger-soft: #fef1f0;
+  --dx-danger-border: #f6c8c4;
+  --dx-warn: #9a5b06;
+  --dx-warn-soft: #fef6e7;
+  --dx-warn-border: #f6d9a5;
+  --dx-info: #1e40af;
+  --dx-info-soft: #eff6ff;
+  --dx-info-border: #bfdbfe;
+  --dx-chart-invoiced: #172b40;
+  --dx-chart-collected: #16734d;
+  color-scheme: light;
+}
+
+.dark {
+  --dx-navy: #f1f5f9;
+  --dx-brand: #27a56f;
+  --dx-brand-hover: #218f5f;
+  --dx-brand-soft: #173a2c;
+  --dx-bg: #0f1722;
+  --dx-surface: #162231;
+  --dx-surface-muted: #1e2d40;
+  --dx-border: #2b3b4f;
+  --dx-text-secondary: #94a3b8;
+  --dx-text-muted: #64748b;
+  --dx-danger: #f97066;
+  --dx-danger-soft: #3a1a1a;
+  --dx-danger-border: #632727;
+  --dx-warn: #f5b942;
+  --dx-warn-soft: #332611;
+  --dx-warn-border: #5c4318;
+  --dx-info: #60a5fa;
+  --dx-info-soft: #152740;
+  --dx-info-border: #23426d;
+  --dx-chart-invoiced: #64748b;
+  --dx-chart-collected: #27a56f;
+  color-scheme: dark;
+}
+
+* {
+  border-color: var(--dx-border);
+}
+
+html,
+body {
+  background-color: var(--dx-bg);
+  color: var(--dx-navy);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--dx-border);
+  border-radius: 3px;
+}

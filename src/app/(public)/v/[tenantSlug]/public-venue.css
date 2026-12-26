@@ -1,0 +1,80 @@
+/* Scoped editorial hospitality theme for public venue websites (/v/[tenantSlug]) */
+/* Completely isolated from the DX Ledger administrative dashboard theme. */
+
+.venue-public-theme {
+  --vp-ivory: #f8f5ef;
+  --vp-forest: #1d3029;
+  --vp-forest-light: #284239;
+  --vp-gold: #aa8b55;
+  --vp-gold-soft: #f2ebe0;
+  --vp-charcoal: #292724;
+  --vp-muted: #656058;
+  --vp-sand: #e9dfd0;
+  --vp-surface: #ffffff;
+  --vp-danger: #991b1b;
+  --vp-danger-soft: #fef2f2;
+  background-color: var(--vp-ivory);
+  color: var(--vp-charcoal);
+  font-family: var(--font-body), 'Manrope', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.venue-public-theme h1,
+.venue-public-theme h2,
+.venue-public-theme h3,
+.venue-public-theme .font-editorial {
+  font-family: var(--font-editorial), 'Cormorant Garamond', Georgia, serif;
+}
+
+.venue-public-theme .vp-label {
+  font-family: var(--font-body), 'Manrope', system-ui, sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.venue-public-theme .vp-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-public-theme .vp-hairline {
+  border-color: var(--vp-sand);
+}
+
+.venue-public-theme :focus-visible {
+  outline: 2px solid var(--vp-gold);
+  outline-offset: 2px;
+}
+
+/* Custom subtle range slider for the public estimator */
+.venue-public-theme input[type='range'].vp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  background: var(--vp-sand);
+  border-radius: 999px;
+}
+
+.venue-public-theme input[type='range'].vp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--vp-forest);
+  border: 2px solid var(--vp-ivory);
+  box-shadow: 0 1px 4px rgba(29, 48, 41, 0.25);
+  cursor: pointer;
+}
+
+.venue-public-theme input[type='range'].vp-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--vp-forest);
+  border: 2px solid var(--vp-ivory);
+  box-shadow: 0 1px 4px rgba(29, 48, 41, 0.25);
+  cursor: pointer;
+}

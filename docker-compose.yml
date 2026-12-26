@@ -1,0 +1,25 @@
+# Optional Docker Compose setup for portable / CI PostgreSQL environments.
+# Local Windows development uses the installed PostgreSQL 18 service directly.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: dx-ledger-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env}
+      POSTGRES_DB: dx_ledger
+      TZ: Asia/Kathmandu
+    ports:
+      - "5432:5432"
+    volumes:
+      - dx_ledger_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres} -d dx_ledger"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dx_ledger_pgdata:
