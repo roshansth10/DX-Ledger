@@ -30,6 +30,9 @@ const patchSchema = z.object({
 export async function GET() {
   const auth = await requireApiAuth();
   if (auth.error) return auth.error;
+  if (auth.ctx.isShowcaseUser) {
+    return NextResponse.json({ error: 'Restricted for Client Showcase account' }, { status: 403 });
+  }
   const t = requireTenantContext(auth.ctx);
   if (t.error) return t.error;
   const permErr = requireApiPermission(auth.ctx, 'users:manage');

@@ -16,6 +16,12 @@ export async function POST(req: Request) {
   if (csrfErr) return csrfErr;
   const auth = await requireApiAuth();
   if (auth.error) return auth.error;
+  if (auth.ctx.isShowcaseUser) {
+    return NextResponse.json(
+      { error: 'Client Showcase credentials cannot be changed from this account.' },
+      { status: 403 },
+    );
+  }
 
   let body: unknown;
   try {

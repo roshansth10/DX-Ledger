@@ -10,6 +10,7 @@
  *   pnpm exec tsx scripts/bootstrap-platform-admin.ts
  */
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { hash } from '@node-rs/argon2';
@@ -73,9 +74,34 @@ async function main() {
     );
 
     await client.query('COMMIT');
+    const setupUrl = `${baseUrl}/accept-invite?token=${encodeURIComponent(rawToken)}`;
+    const handoverFile = (process.env.HANDOVER_FILE || '').trim();
     console.log('[bootstrap] Initial platform admin created (inactive until setup completed).');
-    console.log('[bootstrap] Single-use setup link (valid 24h):');
-    console.log(`  ${baseUrl}/accept-invite?token=${encodeURIComponent(rawToken)}`);
+    if (handoverFile) {
+      const targetPath = path.resolve(process.cwd(), handoverFile);
+      const block = [
+        '============================================================',
+        'DX LEDGER — PRIVATE PLATFORM ADMINISTRATOR SETUP (ONE-TIME)',
+        '============================================================',
+        `Name:        ${fullName}`,
+        `Email:       ${email}`,
+        `Role:        PLATFORM_ADMIN (MFA MANDATORY)`,
+        `Expires:     ${expiresAt.toISOString()} (24 hours)`,
+        `Setup Link:  ${setupUrl}`,
+        '',
+        'Instructions:',
+        '1. Open the Setup Link above to choose your own strong password.',
+        '2. Sign in at /login with your email and new password.',
+        '3. You will be prompted immediately to enroll TOTP MFA on /platform-admin.',
+        '4. Save your MFA recovery codes offline and delete this file after setup.',
+        '',
+      ].join('\n');
+      fs.appendFileSync(targetPath, block, 'utf8');
+      console.log(`[bootstrap] Activation link saved privately to ${handoverFile} (not printed to stdout).`);
+    } else {
+      console.log('[bootstrap] Single-use setup link (valid 24h):');
+      console.log(`  ${setupUrl}`);
+    }
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     throw err;

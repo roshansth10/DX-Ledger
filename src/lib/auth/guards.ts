@@ -1,6 +1,15 @@
+import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { getAuthContext, type AuthContext } from '@/lib/auth/session';
 import type { ModuleKey, TenantRole } from '@/db/schema';
+
+const SHOWCASE_BLOCKED_PREFIXES = [
+  '/api/platform',
+  '/api/settings/cbms',
+  '/api/settings/users',
+  '/api/settings/audit-logs',
+  '/api/settings/backups',
+];
 
 export type Permission =
   | 'dashboard:view_financials'
@@ -151,6 +160,39 @@ export async function requireApiAuth(): Promise<
       error: NextResponse.json({ error: 'Authentication required' }, { status: 401 }),
     };
   }
+  if (ctx.isShowcaseUser) {
+    let method: string | null = null;
+    let pathname: string | null = null;
+    try {
+      const h = await headers();
+      method = h.get('x-dx-http-method')?.toUpperCase() ?? null;
+      pathname = h.get('x-dx-pathname') ?? null;
+    } catch {
+      // Called outside Next.js request context (e.g., direct unit/integration test)
+    }
+    if (pathname && SHOWCASE_BLOCKED_PREFIXES.some((p) => pathname!.startsWith(p))) {
+      return {
+        ctx: null,
+        error: NextResponse.json(
+          { error: 'This resource is restricted for the Client Showcase account.' },
+          { status: 403 },
+        ),
+      };
+    }
+    if (
+      method &&
+      !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+      pathname !== '/api/auth/logout'
+    ) {
+      return {
+        ctx: null,
+        error: NextResponse.json(
+          { error: 'Client Showcase account is read-only to protect shared demonstration data.' },
+          { status: 403 },
+        ),
+      };
+    }
+  }
   return { ctx, error: null };
 }
 
@@ -196,6 +238,18 @@ export async function requireApiPlatformAdmin(): Promise<
     return {
       ctx: null,
       error: NextResponse.json({ error: 'Platform administrator access required' }, { status: 403 }),
+    };
+  }
+  if (auth.ctx.mfaRequired && !auth.ctx.mfaEnabled) {
+    return {
+      ctx: null,
+      error: NextResponse.json(
+        {
+          error: 'Mandatory TOTP MFA enrollment is required before accessing Platform Administration APIs.',
+          mfaEnrollmentRequired: true,
+        },
+        { status: 403 },
+      ),
     };
   }
   return auth;

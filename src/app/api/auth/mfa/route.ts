@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
-import { userMfaTotp } from '@/db/schema';
+import { userMfaTotp, userSessions } from '@/db/schema';
 import { generateTotpSetup, verifyTotpCode } from '@/lib/auth/totp';
 import { requireApiAuth, verifyCsrfOrigin } from '@/lib/auth/guards';
 
@@ -33,6 +33,12 @@ export async function POST(req: Request) {
 
   const auth = await requireApiAuth();
   if (auth.error) return auth.error;
+  if (auth.ctx.isShowcaseUser) {
+    return NextResponse.json(
+      { error: 'MFA settings cannot be modified on the shared Client Showcase account.' },
+      { status: 403 },
+    );
+  }
 
   let body: unknown;
   try {
@@ -99,7 +105,18 @@ export async function POST(req: Request) {
       .update(userMfaTotp)
       .set({ enabledAt: new Date() })
       .where(eq(userMfaTotp.userId, auth.ctx.userId));
+    await db
+      .update(userSessions)
+      .set({ mfaVerifiedAt: new Date() })
+      .where(and(eq(userSessions.id, auth.ctx.sessionId), eq(userSessions.userId, auth.ctx.userId)));
     return NextResponse.json({ ok: true, enabled: true });
+  }
+
+  if (auth.ctx.mfaRequired) {
+    return NextResponse.json(
+      { error: 'MFA is mandatory for your account and cannot be disabled.' },
+      { status: 403 },
+    );
   }
 
   await db.delete(userMfaTotp).where(eq(userMfaTotp.userId, auth.ctx.userId));

@@ -18,6 +18,7 @@ test-results/
 .env
 .env.local
 .env.*.local
+*.local.txt
 *.pem
 *.key
 

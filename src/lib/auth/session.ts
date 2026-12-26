@@ -38,6 +38,8 @@ export interface AuthContext {
   fullName: string;
   sessionId: string;
   isPlatformAdmin: boolean;
+  isShowcaseUser: boolean;
+  mfaRequired: boolean;
   mfaEnabled: boolean;
   mfaPending: boolean;
   tenantId: string | null;
@@ -203,6 +205,8 @@ export async function getAuthContext(): Promise<AuthContext | null> {
       email: users.email,
       fullName: users.fullName,
       isPlatformAdmin: users.isPlatformAdmin,
+      isShowcaseUser: users.isShowcaseUser,
+      mfaRequired: users.mfaRequired,
       isActive: users.isActive,
     })
     .from(userSessions)
@@ -287,6 +291,8 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     fullName: row.fullName,
     sessionId: row.sessionId,
     isPlatformAdmin: row.isPlatformAdmin,
+    isShowcaseUser: row.isShowcaseUser,
+    mfaRequired: row.mfaRequired,
     mfaEnabled,
     mfaPending,
     tenantId: active?.tenantId ?? null,

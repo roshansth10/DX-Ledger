@@ -15,6 +15,12 @@ export async function POST(req: Request) {
 
   const auth = await requireApiAuth();
   if (auth.error) return auth.error;
+  if (auth.ctx.isShowcaseUser) {
+    return NextResponse.json(
+      { error: 'Client Showcase account is restricted to its isolated workspace.' },
+      { status: 403 },
+    );
+  }
 
   let body: unknown;
   try {

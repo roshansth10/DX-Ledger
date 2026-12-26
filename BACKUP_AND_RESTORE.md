@@ -35,6 +35,19 @@ For cloud **Neon PostgreSQL**, additionally rely on Neon automated point-in-time
 > [!NOTE]
 > A full database restore into a temporary live database (`dx_ledger_restore_drill`) should be executed periodically using a privileged DBA account locally or a **Neon database branch** in cloud staging, verifying row counts, RLS policies, triggers, and GiST exclusion constraints before dropping the drill DB/branch.
 
+### Verified Live Cloud Neon Backup & Restore Drill (2026-12-26)
+
+- **Source Database:** Neon `dx_ledger_prod` (`ap-southeast-1` Singapore, PostgreSQL 18.7)
+- **Dump Command:** `pg_dump --format=custom --schema=public --no-owner --no-acl` (`363,608` bytes)
+- **Restore Target:** Temporary Neon database `dx_ledger_restore_drill` (pre-created `pgcrypto` + `btree_gist`, `public` schema owned by `dx_migrator`, filtered `pg_restore --use-list` excluding `CREATE SCHEMA public` / `COMMENT ON SCHEMA public`, `--exit-on-error`)
+- **Verified AS restricted pooled `dx_app_user` (`rolsuper=false, rolbypassrls=false`):**
+  - Data: `tenants=1`, `invoices=3`, `invoice_items=2`, `payments=4`, `allocations=3`, `bookings=5`
+  - Guards & schema: `indexes=144`, `rls_tables=51`, `policies=55`, `gist_exclusions=2`, `triggers=10`
+- **Cleanup:** `DROP DATABASE dx_ledger_restore_drill WITH (FORCE)` and temporary local dump/list files deleted.
+- **Note for Full Production Restore:** After `pg_restore`, re-apply least-privilege column/table grants matching migrations `0002`/`0005`/`0007`/`0009`/`0011` (append-only `UPDATE`/`DELETE` revocations on `audit_logs`, `document_print_logs`, `venue_booking_history`, `regulatory_approvals`).
+
+---
+
 ## 4. Restore Procedure (Disaster Recovery)
 
 1. Provision a clean target database (matching PostgreSQL major version).

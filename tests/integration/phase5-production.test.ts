@@ -391,6 +391,28 @@ describe.skipIf(!APP_URL || !MIG_URL)('Phase 5 production security, CBMS, tokens
       expect(content).toContain("ALLOW_DEMO_SEED !== 'true'");
     }
 
+    // Verify database constraint forbids a showcase user from being a platform admin
+    await expect(
+      migClient.query(
+        `INSERT INTO users (email, full_name, password_hash, is_platform_admin, is_showcase_user)
+         VALUES ($1, 'Invalid Dual', 'hash', TRUE, TRUE)`,
+        [`invalid-dual-${Date.now()}@example.test`],
+      ),
+    ).rejects.toThrow();
+
+    // Verify cloud storage refuses silent local filesystem fallback when BLOB_READ_WRITE_TOKEN is absent
+    const { saveTenantMediaFile } = await import('@/lib/media-storage');
+    const prevBlob = process.env.BLOB_READ_WRITE_TOKEN;
+    const prevVercel = process.env.VERCEL;
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+    process.env.VERCEL = '1';
+    await expect(
+      saveTenantMediaFile(tenantA, 'jpg', Buffer.from([0xff, 0xd8, 0xff, 0xe0])),
+    ).rejects.toThrow(/BLOB_READ_WRITE_TOKEN/);
+    if (prevBlob) process.env.BLOB_READ_WRITE_TOKEN = prevBlob;
+    if (prevVercel) process.env.VERCEL = prevVercel;
+    else delete process.env.VERCEL;
+
     // Verify tenant record lookup succeeds cleanly under dx_app_user
     const [tenantCheck] = await withTenantTx({ tenantId: tenantA, userId: userA }, async (tx) => {
       return tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantA));

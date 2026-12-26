@@ -64,6 +64,7 @@ export interface AppShellProps {
     fullName: string;
     email: string;
     isPlatformAdmin: boolean;
+    isShowcaseUser?: boolean;
     mfaEnabled: boolean;
   };
   activeTenant: {
@@ -257,9 +258,12 @@ export function AppShell({
   const visibleVenueNav = venueEnabled
     ? VENUE_NAV.filter((item) => !item.roles || item.roles.includes(activeTenant.role))
     : [];
-  const visibleAdminNav = ADMIN_NAV.filter(
-    (item) => !item.roles || item.roles.includes(activeTenant.role),
-  );
+  const visibleAdminNav = ADMIN_NAV.filter((item) => {
+    if (user.isShowcaseUser && ['/settings/users', '/settings/audit-logs', '/settings/backups', '/settings/cbms'].includes(item.href)) {
+      return false;
+    }
+    return !item.roles || item.roles.includes(activeTenant.role);
+  });
 
   async function handleSwitchTenant(tenantId: string) {
     if (tenantId === activeTenant.tenantId) {

@@ -43,12 +43,16 @@ export async function POST(req: Request) {
   // Always return the same generic response so account existence is never leaked
   const db = getDb();
   const [user] = await db
-    .select({ id: users.id, isActive: users.isActive })
+    .select({
+      id: users.id,
+      isActive: users.isActive,
+      isShowcaseUser: users.isShowcaseUser,
+    })
     .from(users)
     .where(eq(users.email, parsed.data.email.toLowerCase()))
     .limit(1);
 
-  if (user && user.isActive) {
+  if (user && user.isActive && !user.isShowcaseUser) {
     await createAuthToken({
       userId: user.id,
       tokenType: 'PASSWORD_RESET',

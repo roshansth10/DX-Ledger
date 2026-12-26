@@ -36,5 +36,12 @@ export default async function PlatformAdminPage() {
     return results;
   });
 
-  return <PlatformAdminClient initialTenants={list} adminEmail={ctx.email} />;
+  return (
+    <PlatformAdminClient
+      initialTenants={list}
+      adminEmail={ctx.email}
+      mfaEnabled={ctx.mfaEnabled}
+      mfaRequired={ctx.mfaRequired}
+    />
+  );
 }

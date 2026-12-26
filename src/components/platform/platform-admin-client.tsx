@@ -45,16 +45,45 @@ interface HealthData {
   timestamp: string;
 }
 
+interface ShowcaseAccountRow {
+  id: string;
+  email: string;
+  fullName: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  workspaceSlug: string | null;
+  workspaceName: string | null;
+  role: string | null;
+  activeSessions: number;
+}
+
 export function PlatformAdminClient({
   initialTenants,
   adminEmail,
+  mfaEnabled: initialMfaEnabled = true,
+  mfaRequired = false,
 }: {
   initialTenants: PlatformTenantRow[];
   adminEmail: string;
+  mfaEnabled?: boolean;
+  mfaRequired?: boolean;
 }) {
   const router = useRouter();
-  const [tab, setTab] = React.useState<'workspaces' | 'onboard' | 'health'>('workspaces');
+  const [mfaEnabled, setMfaEnabled] = React.useState(initialMfaEnabled);
+  const [mfaSetup, setMfaSetup] = React.useState<{
+    base32Secret: string;
+    otpauthUrl: string;
+    recoveryCodes: string[];
+  } | null>(null);
+  const [mfaCode, setMfaCode] = React.useState('');
+  const [mfaBusy, setMfaBusy] = React.useState(false);
+  const [mfaError, setMfaError] = React.useState<string | null>(null);
+
+  const [tab, setTab] = React.useState<'workspaces' | 'onboard' | 'showcase' | 'health'>('workspaces');
   const [tenants, setTenants] = React.useState<PlatformTenantRow[]>(initialTenants);
+  const [showcaseAccounts, setShowcaseAccounts] = React.useState<ShowcaseAccountRow[]>([]);
+  const [rotatedPassword, setRotatedPassword] = React.useState<{ email: string; password: string } | null>(null);
   const [health, setHealth] = React.useState<HealthData | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [inviteUrl, setInviteUrl] = React.useState<string | null>(null);
@@ -90,6 +119,93 @@ export function PlatformAdminClient({
   async function loadHealth() {
     const res = await fetch('/api/platform/health');
     if (res.ok) setHealth((await res.json()) as HealthData);
+  }
+
+  async function loadShowcase() {
+    const res = await fetch('/api/platform/showcase');
+    if (res.ok) {
+      const json = (await res.json()) as { accounts: ShowcaseAccountRow[] };
+      setShowcaseAccounts(json.accounts);
+    }
+  }
+
+  async function handleShowcaseAction(
+    action: 'rotate_password' | 'toggle_active' | 'revoke_sessions',
+    userId: string,
+  ) {
+    setBusyId(`showcase-${userId}`);
+    setError(null);
+    setRotatedPassword(null);
+    try {
+      const res = await fetch('/api/platform/showcase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, userId }),
+      });
+      const json = (await res.json()) as { ok?: boolean; email?: string; newPassword?: string; error?: string };
+      if (!res.ok) {
+        setError(json.error ?? 'Action failed.');
+        return;
+      }
+      if (json.newPassword && json.email) {
+        setRotatedPassword({ email: json.email, password: json.newPassword });
+      }
+      await loadShowcase();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function startMfaSetup() {
+    setMfaBusy(true);
+    setMfaError(null);
+    try {
+      const res = await fetch('/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'setup' }),
+      });
+      const json = (await res.json()) as {
+        base32Secret?: string;
+        otpauthUrl?: string;
+        recoveryCodes?: string[];
+        error?: string;
+      };
+      if (!res.ok || !json.base32Secret) {
+        setMfaError(json.error ?? 'Could not initialize MFA setup.');
+        return;
+      }
+      setMfaSetup({
+        base32Secret: json.base32Secret,
+        otpauthUrl: json.otpauthUrl ?? '',
+        recoveryCodes: json.recoveryCodes ?? [],
+      });
+    } finally {
+      setMfaBusy(false);
+    }
+  }
+
+  async function confirmMfaSetup(e: React.FormEvent) {
+    e.preventDefault();
+    setMfaBusy(true);
+    setMfaError(null);
+    try {
+      const res = await fetch('/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'confirm', code: mfaCode.trim() }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setMfaError(json.error ?? 'Invalid 6-digit code.');
+        return;
+      }
+      setMfaEnabled(true);
+      setMfaSetup(null);
+      router.refresh();
+    } finally {
+      setMfaBusy(false);
+    }
   }
 
   async function toggleModule(tenantId: string, moduleKey: 'venue_banquet' | 'public_venue_site', current: boolean) {
@@ -214,6 +330,15 @@ export function PlatformAdminClient({
           </button>
           <button
             type="button"
+            onClick={() => { setTab('showcase'); void loadShowcase(); }}
+            className={`inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-[13px] font-medium cursor-pointer ${
+              tab === 'showcase' ? 'border-[var(--dx-brand)] text-[var(--dx-brand)]' : 'border-transparent text-[var(--dx-text-secondary)]'
+            }`}
+          >
+            <KeyRound className="h-4 w-4" /> Client Showcase
+          </button>
+          <button
+            type="button"
             onClick={() => { setTab('health'); void loadHealth(); }}
             className={`inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-[13px] font-medium cursor-pointer ${
               tab === 'health' ? 'border-[var(--dx-brand)] text-[var(--dx-brand)]' : 'border-transparent text-[var(--dx-text-secondary)]'
@@ -222,6 +347,68 @@ export function PlatformAdminClient({
             <Activity className="h-4 w-4" /> System Health
           </button>
         </div>
+
+        {mfaRequired && !mfaEnabled && (
+          <Card className="border-amber-300 bg-amber-50/70">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-amber-950">
+                <ShieldCheck className="h-5 w-5 text-amber-700" />
+                <span>Mandatory Platform Administrator MFA Setup</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-[13px] text-[var(--dx-navy)]">
+              <p>
+                Platform administration APIs are locked until Two-Factor Authentication (TOTP MFA) is enrolled on <strong>{adminEmail}</strong>.
+              </p>
+              {mfaError && (
+                <div className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-[12.5px] text-red-700">
+                  {mfaError}
+                </div>
+              )}
+              {!mfaSetup ? (
+                <Button onClick={startMfaSetup} disabled={mfaBusy}>
+                  {mfaBusy ? 'Generating Secret...' : 'Begin TOTP MFA Setup'}
+                </Button>
+              ) : (
+                <form onSubmit={confirmMfaSetup} className="space-y-4">
+                  <div className="rounded-[6px] border border-[var(--dx-border)] bg-white p-3.5 space-y-2">
+                    <div className="text-[12px] font-semibold">1. Add this key to your authenticator app (Google Authenticator / 1Password / Authy):</div>
+                    <div className="font-mono text-[13px] select-all break-all rounded bg-[var(--dx-surface-muted)] px-2.5 py-1.5">
+                      {mfaSetup.base32Secret}
+                    </div>
+                    <div className="text-[11px] text-[var(--dx-text-secondary)] break-all">
+                      URI: <span className="font-mono">{mfaSetup.otpauthUrl}</span>
+                    </div>
+                  </div>
+                  <div className="rounded-[6px] border border-[var(--dx-border)] bg-white p-3.5 space-y-2">
+                    <div className="text-[12px] font-semibold">2. Save these single-use recovery codes securely offline:</div>
+                    <div className="grid grid-cols-2 gap-1.5 font-mono text-[12px]">
+                      {mfaSetup.recoveryCodes.map((c) => (
+                        <div key={c} className="rounded bg-[var(--dx-surface-muted)] px-2 py-1">{c}</div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div className="space-y-1">
+                      <Label htmlFor="mfa-code">3. Enter 6-digit verification code</Label>
+                      <Input
+                        id="mfa-code"
+                        value={mfaCode}
+                        onChange={(e) => setMfaCode(e.target.value)}
+                        placeholder="123456"
+                        maxLength={8}
+                        required
+                      />
+                    </div>
+                    <Button type="submit" disabled={mfaBusy}>
+                      {mfaBusy ? 'Verifying...' : 'Verify & Unlock Console'}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {tab === 'workspaces' && (
           <Card>
@@ -366,6 +553,90 @@ export function PlatformAdminClient({
                   </Button>
                 </div>
               </form>
+            </CardContent>
+          </Card>
+        )}
+
+        {tab === 'showcase' && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[var(--dx-brand)]" />
+                <span>Restricted Client Showcase Account</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-[13px]">
+              <p className="text-[var(--dx-text-secondary)]">
+                Showcase accounts are strictly read-only, isolated to fictional demonstration workspaces, and blocked from Platform Administration, billing mutation, password changes, and CBMS/regulatory settings.
+              </p>
+              {error && (
+                <div className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-[12.5px] text-red-700">
+                  {error}
+                </div>
+              )}
+              {rotatedPassword && (
+                <div className="rounded-[6px] border border-emerald-200 bg-emerald-50 p-3.5 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-emerald-900">
+                    <CheckCircle2 className="h-4 w-4" /> New shareable password generated (shown once — copy now):
+                  </div>
+                  <div className="text-[12px] text-emerald-900">Account: <strong>{rotatedPassword.email}</strong></div>
+                  <div className="font-mono text-[13px] select-all rounded bg-white px-2.5 py-1.5 border border-emerald-200">
+                    {rotatedPassword.password}
+                  </div>
+                </div>
+              )}
+              {showcaseAccounts.length === 0 ? (
+                <p className="text-[var(--dx-text-secondary)]">No showcase account configured yet.</p>
+              ) : (
+                <div className="divide-y divide-[var(--dx-border)] rounded-[6px] border border-[var(--dx-border)]">
+                  {showcaseAccounts.map((acc) => (
+                    <div key={acc.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2 font-semibold text-[var(--dx-navy)]">
+                          <span>{acc.email}</span>
+                          <Badge tone={acc.isActive ? 'success' : 'danger'}>
+                            {acc.isActive ? 'Active' : 'Disabled'}
+                          </Badge>
+                        </div>
+                        <div className="text-[12px] text-[var(--dx-text-secondary)]">
+                          Workspace: {acc.workspaceName ?? 'Unassigned'} ({acc.role ?? 'N/A'}) · Active sessions: {acc.activeSessions}
+                        </div>
+                        {acc.lastLoginAt && (
+                          <div className="text-[11.5px] text-[var(--dx-text-muted)]">
+                            Last sign-in: {new Date(acc.lastLoginAt).toLocaleString()}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busyId === `showcase-${acc.id}`}
+                          onClick={() => handleShowcaseAction('rotate_password', acc.id)}
+                        >
+                          Rotate Password
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busyId === `showcase-${acc.id}`}
+                          onClick={() => handleShowcaseAction('revoke_sessions', acc.id)}
+                        >
+                          Revoke Sessions
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busyId === `showcase-${acc.id}`}
+                          onClick={() => handleShowcaseAction('toggle_active', acc.id)}
+                        >
+                          {acc.isActive ? 'Disable' : 'Enable'}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

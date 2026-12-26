@@ -218,6 +218,12 @@ export async function saveTenantMediaFile(
     return result.url;
   }
 
+  if (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'Cloud object storage (BLOB_READ_WRITE_TOKEN) is required in cloud deployments; local filesystem fallback is disabled.',
+    );
+  }
+
   const storageKey = requestedAccess === 'private' ? `private/${relativeKey}` : relativeKey;
   const fullPath = assertSafeStorageKey(storageKey);
 

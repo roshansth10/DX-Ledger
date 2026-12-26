@@ -34,6 +34,7 @@ export default async function AuthenticatedLayout({
         fullName: ctx.fullName,
         email: ctx.email,
         isPlatformAdmin: ctx.isPlatformAdmin,
+        isShowcaseUser: ctx.isShowcaseUser,
         mfaEnabled: ctx.mfaEnabled,
       }}
       activeTenant={{
