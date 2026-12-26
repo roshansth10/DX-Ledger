@@ -40,6 +40,15 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   outputFileTracingRoot: process.cwd(),
   serverExternalPackages: ['@node-rs/argon2', 'pg', 'pdfkit'],
+  outputFileTracingIncludes: {
+    '/api/**/*': [
+      './node_modules/pdfkit/js/standard-fonts/**/*',
+      './node_modules/pdfkit/js/data/**/*',
+      './node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/**/*',
+      './node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/data/**/*',
+      './src/assets/fonts/**/*',
+    ],
+  },
   poweredByHeader: false,
   devIndicators: false,
   async headers() {
