@@ -1,8 +1,30 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import { formatNpr, milliToQtyString, type NumberGrouping } from '@/lib/money';
 import { formatDualDate } from '@/lib/nepali-date';
+
+// Register pdfkit 0.21 standard fonts explicitly so serverless bundlers never lose them
+let stdFontsRegistered = false;
+function ensureStdFontsRegistered() {
+  if (stdFontsRegistered) return;
+  try {
+    const req = createRequire(import.meta.url);
+    const pdfkitPkg = req('pdfkit') as { registerStdFonts?: (...fonts: unknown[]) => void };
+    if (typeof pdfkitPkg.registerStdFonts === 'function') {
+      pdfkitPkg.registerStdFonts(
+        req('pdfkit/standard-fonts/Helvetica'),
+        req('pdfkit/standard-fonts/HelveticaBold'),
+        req('pdfkit/standard-fonts/HelveticaOblique'),
+        req('pdfkit/standard-fonts/HelveticaBoldOblique'),
+      );
+    }
+    stdFontsRegistered = true;
+  } catch {
+    // Fallback to default pdfkit lookup when running in non-standard environments
+  }
+}
 
 const DEVANAGARI_FONT_PATH = path.resolve(
   process.cwd(),
@@ -134,6 +156,7 @@ export async function generateDocumentPdf(
   payload: PrintableDocumentPayload,
   format: 'A4' | 'THERMAL_80MM',
 ): Promise<Buffer> {
+  ensureStdFontsRegistered();
   return format === 'THERMAL_80MM' ? buildThermal80Pdf(payload) : buildA4Pdf(payload);
 }
 
